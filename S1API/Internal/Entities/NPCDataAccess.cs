@@ -435,6 +435,7 @@ namespace S1API.Internal.Entities
                 supplierData.DeliveryShopListings ??= Array.Empty<ScheduleOne.UI.Phone.PhoneShopInterface.Listing>();
 #endif
 
+            NpcAppearanceDefaults.EnsurePresent(data.Appearance);
             NpcUnlockHints.EnsurePresent(data);
             EnsureMovementDefaults(data);
         }

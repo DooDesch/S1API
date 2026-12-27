@@ -146,6 +146,7 @@ public sealed class NPCUnlockHintTests
         data.Inventory.RandomInventoryItems = Array.Empty<Inventory.WeightedItem>();
         data.Inventory.StartingInventoryItems = Array.Empty<ItemDefinition>();
         data.Messaging.ConversationCategories = Array.Empty<EConversationCategory>();
+        NpcAppearanceDefaults.EnsurePresent(data.Appearance);
         return data;
     }
 
