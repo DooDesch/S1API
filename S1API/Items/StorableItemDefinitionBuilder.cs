@@ -41,7 +41,7 @@ namespace S1API.Items
         private static GameObject? _stationItemRoot;
 
         private readonly S1ItemFramework.StorableItemDefinition _definition;
-        private readonly GameObject _storedItemPlaceholder;
+        private readonly S1Storage.StoredItem _storedItemPlaceholder;
         private bool _hasCustomStoredItem;
 
         /// <summary>
@@ -63,13 +63,8 @@ namespace S1API.Items
             _definition.RequiresLevelToPurchase = false;
             _definition.RequiredRank = new S1Levelling.FullRank(S1Levelling.ERank.Street_Rat, 1);
 
-            // Provide a minimal StoredItem placeholder so the field is never null in tooling/inspectors.
-            _storedItemPlaceholder = new GameObject("S1API_DefaultStoredItem");
-            _storedItemPlaceholder.SetActive(false);
-            _storedItemPlaceholder.hideFlags = HideFlags.HideAndDontSave;
-            Object.DontDestroyOnLoad(_storedItemPlaceholder);
-            var storedItemComponent = _storedItemPlaceholder.AddComponent<S1Storage.StoredItem>();
-            _definition.StoredItem = storedItemComponent;
+            _storedItemPlaceholder = CreateBarePlaceholder();
+            _definition.StoredItem = _storedItemPlaceholder;
         }
 
         /// <summary>
@@ -81,15 +76,19 @@ namespace S1API.Items
         {
             _definition = ScriptableObject.CreateInstance<S1ItemFramework.StorableItemDefinition>();
 
-            // Provide a minimal StoredItem placeholder so the field is never null in tooling/inspectors.
-            _storedItemPlaceholder = new GameObject("S1API_DefaultStoredItem");
-            _storedItemPlaceholder.SetActive(false);
-            _storedItemPlaceholder.hideFlags = HideFlags.HideAndDontSave;
-            Object.DontDestroyOnLoad(_storedItemPlaceholder);
-            var storedItemComponent = _storedItemPlaceholder.AddComponent<S1Storage.StoredItem>();
-            _definition.StoredItem = storedItemComponent;
+            _storedItemPlaceholder = CreateBarePlaceholder();
+            _definition.StoredItem = _storedItemPlaceholder;
 
             CopyPropertiesFrom(source);
+        }
+
+        private static S1Storage.StoredItem CreateBarePlaceholder()
+        {
+            var placeholder = new GameObject("S1API_DefaultStoredItem");
+            placeholder.SetActive(false);
+            placeholder.hideFlags = HideFlags.HideAndDontSave;
+            Object.DontDestroyOnLoad(placeholder);
+            return placeholder.AddComponent<S1Storage.StoredItem>();
         }
 
         /// <summary>
@@ -275,20 +274,41 @@ namespace S1API.Items
         {
             if (string.IsNullOrWhiteSpace(_definition.ID))
                 throw new ArgumentException("Item ID cannot be null, empty, or whitespace.", nameof(_definition.ID));
-            if (!_hasCustomStoredItem && _definition.StoredItem != null)
-            {
-                // Ensure placeholder naming stays in sync after late changes.
-                if (!string.IsNullOrEmpty(_definition.Name) && _storedItemPlaceholder != null)
-                {
-                    _storedItemPlaceholder.name = $"{_definition.Name}_StoredItem";
-                }
-            }
+            if (ReplaceBarePlaceholder(_definition, _storedItemPlaceholder, _hasCustomStoredItem, StoredItemPlaceholder.Create))
+                Object.Destroy(_storedItemPlaceholder.gameObject);
 
             // Register with the game's registry
             S1Registry.Instance.AddToRegistry(_definition);
 
             // Return wrapper
             return new StorableItemDefinition(_definition);
+        }
+
+        // Only a successful replacement releases the builder's original object.
+        internal static bool ReplaceBarePlaceholder(
+            S1ItemFramework.StorableItemDefinition definition,
+            S1Storage.StoredItem bare,
+            bool hasCustomStoredItem,
+            Func<S1ItemFramework.ItemDefinition, S1Storage.StoredItem?> create)
+        {
+            if (hasCustomStoredItem)
+                return false;
+
+            var current = definition.StoredItem;
+            if (current != null && current != bare)
+            {
+                // RefreshIcon checks ownership, so a clone never changes its source's model.
+                StoredItemPlaceholder.RefreshIcon(definition, definition.Icon);
+                return false;
+            }
+
+            if (bare == null || StoredItemPlaceholder.HasFootprint(bare))
+                return false;
+
+            // Storage skips a missing prefab but reads SizeY on an empty one. Keep the bare
+            // object off the definition on failure so a later Build can retry the copy.
+            definition.StoredItem = create(definition);
+            return definition.StoredItem != null;
         }
 
         /// <summary>

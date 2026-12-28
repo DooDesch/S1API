@@ -63,8 +63,7 @@ namespace S1API.Internal.Items
             {
                 string message =
                     $"No vanilla StoredItem to copy for '{itemId}' (tried {string.Join(", ", TemplateIds)}). " +
-                    "Items built without WithStoredItem(...) will throw when put into a shelf or closet; " +
-                    "give them a StoredItem with WithStoredItem(...).";
+                    "Storage cannot display this item safely. Supply a prefab with WithStoredItem(...).";
                 if (_loggedMissingTemplate)
                 {
                     Logger.Debug(message);
@@ -163,7 +162,7 @@ namespace S1API.Internal.Items
                     continue;
 
                 var stored = storable.StoredItem;
-                if (FootprintTileCount(stored) <= 0 || BuildPoint(stored) == null)
+                if (!HasFootprint(stored))
                 {
                     Logger.Debug($"Vanilla '{TemplateIds[i]}' StoredItem has no footprint tiles or build point; trying the next one.");
                     continue;
@@ -175,6 +174,9 @@ namespace S1API.Internal.Items
 
             return null;
         }
+
+        internal static bool HasFootprint(S1Storage.StoredItem stored) =>
+            FootprintTileCount(stored) > 0 && BuildPoint(stored) != null;
 
         private static GameObject EnsureRoot()
         {
